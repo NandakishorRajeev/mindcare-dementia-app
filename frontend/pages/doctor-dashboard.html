@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doctor Dashboard — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+<style>
+  .alert-banner { background:#fee2e2; border:1.5px solid #fca5a5; border-radius:12px;
+                  padding:16px 20px; margin-bottom:24px; }
+  .alert-banner .alert-title { font-weight:700; color:#991b1b; font-size:1rem;
+                                margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .alert-patient { display:flex; align-items:center; justify-content:space-between;
+                   padding:8px 12px; background:#fff; border-radius:8px;
+                   margin-bottom:6px; border:1px solid #fca5a5; }
+  .alert-patient:last-child { margin-bottom:0; }
+  .pulse { display:inline-block; width:10px; height:10px; border-radius:50%;
+           background:var(--danger); margin-right:8px;
+           animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse {
+    0%,100%{ transform:scale(1); opacity:1; }
+    50%    { transform:scale(1.4); opacity:.6; }
+  }
+</style>
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px">
+
+  <div style="margin-bottom:24px">
+    <h1 style="font-size:1.5rem;font-weight:700" id="greeting">My Patients</h1>
+    <p style="color:var(--muted);font-size:.9rem">Sorted by highest risk first</p>
+  </div>
+
+  <!-- High risk alert banner -->
+  <div id="alert-banner" style="display:none" class="alert-banner">
+    <div class="alert-title">
+      <span class="pulse"></span>
+      High Risk Alert — Patients Needing Immediate Attention
+    </div>
+    <div id="alert-patients"></div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stat-grid" style="margin-bottom:24px">
+    <div class="stat"><div class="value" id="total">0</div>
+      <div class="label">Total Patients</div></div>
+    <div class="stat"><div class="value" id="high-risk" style="color:var(--danger)">0</div>
+      <div class="label">High / Elevated</div></div>
+    <div class="stat"><div class="value" id="moderate" style="color:var(--warn)">0</div>
+      <div class="label">Moderate</div></div>
+    <div class="stat"><div class="value" id="low-risk" style="color:var(--success)">0</div>
+      <div class="label">Low Risk</div></div>
+  </div>
+
+  <!-- Patient table -->
+  <div class="card">
+    <div class="section-title">
+      Patient List
+      <input id="search" placeholder="Search patients..."
+             oninput="filterPatients()"
+             style="font-size:.85rem;padding:6px 12px;border:1.5px solid var(--border);
+                    border-radius:8px;outline:none;width:200px">
+    </div>
+    <div id="patient-list">
+      <p style="color:var(--muted)">Loading patients...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Patient detail modal -->
+<div id="modal-bg" style="display:none;position:fixed;inset:0;
+     background:rgba(0,0,0,.45);z-index:50;overflow-y:auto;padding:40px 16px">
+  <div style="max-width:640px;margin:0 auto">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;
+                  align-items:center;margin-bottom:20px">
+        <h2 id="modal-name" style="font-size:1.2rem;font-weight:700"></h2>
+        <button onclick="closeModal()" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div id="modal-trend" style="margin-bottom:16px"></div>
+      <div id="modal-chart" style="margin-bottom:20px"></div>
+      <button class="btn btn-primary" id="modal-pdf-btn">
+        Download 30-Day PDF Report
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("doctor")) throw "";
+  document.getElementById("nav-placeholder").innerHTML =
+    doctorNav("doctor-dashboard.html");
+  document.getElementById("greeting").textContent =
+    "My Patients — Dr. " + getUser().name;
+
+  let allPatients = [];
+
+  async function load() {
+    try {
+      allPatients = await api("GET", "/doctor/patients");
+      renderPatients(allPatients);
+      renderAlerts(allPatients);
+
+      document.getElementById("total").textContent = allPatients.length;
+      document.getElementById("high-risk").textContent =
+        allPatients.filter(p =>
+          p.latest_level === "HIGH" || p.latest_level === "ELEVATED").length;
+      document.getElementById("moderate").textContent =
+        allPatients.filter(p => p.latest_level === "MODERATE").length;
+      document.getElementById("low-risk").textContent =
+        allPatients.filter(p => p.latest_level === "LOW").length;
+    } catch(e) { toast(e.message, "error"); }
+  }
+
+  // ── Render high risk alert banner ────────────────────────
+  function renderAlerts(list) {
+    const urgent = list.filter(p =>
+      p.latest_level === "HIGH" || p.latest_level === "ELEVATED");
+
+    if (!urgent.length) {
+      document.getElementById("alert-banner").style.display = "none";
+      return;
+    }
+
+    document.getElementById("alert-banner").style.display = "block";
+    document.getElementById("alert-patients").innerHTML =
+      urgent.map(p => `
+        <div class="alert-patient">
+          <div style="display:flex;align-items:center">
+            <span class="pulse"></span>
+            <div>
+              <span style="font-weight:600;font-size:.9rem">${p.name}</span>
+              <span style="margin-left:8px" class="badge badge-${p.latest_level}">
+                ${p.latest_level}
+              </span>
+              <span style="margin-left:6px;font-size:.82rem;color:var(--muted)">
+                Score: ${p.latest_score ? p.latest_score.toFixed(2) : "—"}
+              </span>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-danger"
+                  onclick="viewPatient(${p.id}, '${p.name}')">
+            View Now
+          </button>
+        </div>`).join("");
+  }
+
+  function renderPatients(list) {
+    if (!list.length) {
+      document.getElementById("patient-list").innerHTML =
+        `<p style="color:var(--muted);padding:16px 0">
+           No patients linked yet. Share your access code with patients.
+         </p>`;
+      return;
+    }
+    document.getElementById("patient-list").innerHTML = `
+      <table>
+        <thead><tr>
+          <th>Patient</th><th>Latest Score</th><th>Risk Level</th>
+          <th>Last Active</th><th>Action</th>
+        </tr></thead>
+        <tbody>
+          ${list.map(p => `<tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                ${p.latest_level === "HIGH"
+                  ? '<span class="pulse"></span>' : ""}
+                <div>
+                  <div style="font-weight:500">${p.name}</div>
+                  <div style="font-size:.78rem;color:var(--muted)">${p.email}</div>
+                </div>
+              </div>
+            </td>
+            <td>${p.latest_score != null
+                  ? p.latest_score.toFixed(2)
+                  : '<span style="color:var(--muted)">No data</span>'}</td>
+            <td>${p.latest_level
+                  ? '<span class="badge badge-' + p.latest_level + '">'
+                    + p.latest_level + '</span>'
+                  : '<span style="color:var(--muted)">—</span>'}</td>
+            <td style="font-size:.85rem;color:var(--muted)">
+              ${p.last_active ? p.last_active.slice(0,10) : "—"}
+            </td>
+            <td>
+              <button class="btn btn-outline btn-sm"
+                      onclick="viewPatient(${p.id}, '${p.name}')">
+                View
+              </button>
+            </td>
+          </tr>`).join("")}
+        </tbody>
+      </table>`;
+  }
+
+  function filterPatients() {
+    const q = document.getElementById("search").value.toLowerCase();
+    renderPatients(allPatients.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.email.toLowerCase().includes(q)));
+  }
+
+  async function viewPatient(id, name) {
+    document.getElementById("modal-name").textContent = name;
+    document.getElementById("modal-chart").innerHTML =
+      `<p style="color:var(--muted)">Loading...</p>`;
+    document.getElementById("modal-trend").innerHTML = "";
+    document.getElementById("modal-bg").style.display = "block";
+    document.getElementById("modal-pdf-btn").onclick = () => downloadPDF(id, name);
+
+    try {
+      const data = await api("GET", "/doctor/patient/" + id + "/history");
+      const trendColor = {
+        improving: "var(--success)",
+        stable:    "var(--warn)",
+        worsening: "var(--danger)"
+      }[data.trend] || "var(--muted)";
+
+      document.getElementById("modal-trend").innerHTML =
+        `<div style="padding:10px 16px;background:var(--bg);border-radius:8px;
+                     border-left:4px solid ${trendColor}">
+           14-day trend:
+           <strong style="color:${trendColor}">${data.trend}</strong>
+         </div>`;
+
+      if (!data.scores.length) {
+        document.getElementById("modal-chart").innerHTML =
+          `<p style="color:var(--muted)">No sessions recorded yet.</p>`;
+        return;
+      }
+      document.getElementById("modal-chart").innerHTML =
+        `<div class="section-title" style="margin-top:8px">
+           Score History (last ${Math.min(data.scores.length,14)} sessions)
+         </div>` +
+        data.scores.slice(0,14).reverse().map(s =>
+          '<div class="score-bar-wrap">' +
+          '<span class="date">' + s.scored_at.slice(5,10) + '</span>' +
+          '<div class="score-bar">' +
+          '<div class="score-fill" style="width:' + (s.score*100) + '%;background:'
+          + levelColor(s.level) + '"></div></div>' +
+          '<span class="val" style="color:' + levelColor(s.level) + '">'
+          + s.score.toFixed(2) + '</span></div>'
+        ).join("");
+    } catch(e) {
+      document.getElementById("modal-chart").innerHTML =
+        `<p style="color:var(--danger)">${e.message}</p>`;
+    }
+  }
+
+  async function downloadPDF(pid, name) {
+    const btn = document.getElementById("modal-pdf-btn");
+    btn.textContent = "Generating..."; btn.disabled = true;
+    try {
+      const res = await fetch(
+        API + "/doctor/patient/" + pid + "/report?days=30",
+        { headers: { "Authorization": "Bearer " + getToken() } }
+      );
+      if (!res.ok) throw new Error("Failed to generate report");
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href = url; a.download = "report_" + name.replace(/ /g,"_") + ".pdf";
+      a.click(); URL.revokeObjectURL(url);
+      toast("Report downloaded!", "success");
+    } catch(e) { toast(e.message, "error"); }
+    finally { btn.textContent = "Download 30-Day PDF Report"; btn.disabled = false; }
+  }
+
+  function closeModal() {
+    document.getElementById("modal-bg").style.display = "none";
+  }
+  document.getElementById("modal-bg").addEventListener("click", e => {
+    if (e.target.id === "modal-bg") closeModal();
+  });
+
+  load();
+  // Auto refresh every 60 seconds to catch new high risk patients
+  setInterval(load, 60000);
+</script>
+</body>
+</html>

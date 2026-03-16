@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:700" id="greeting">Hello!</h1>
+      <p style="color:var(--muted);font-size:.9rem">Your cognitive health overview</p>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="submitSession()">Submit Today's Session</button>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="value" id="stat-score">—</div><div class="label">Latest Score</div></div>
+    <div class="stat"><div class="value" id="stat-level">—</div><div class="label">Risk Level</div></div>
+    <div class="stat"><div class="value" id="stat-sessions">0</div><div class="label">Total Sessions</div></div>
+    <div class="stat"><div class="value" id="stat-doctors">0</div><div class="label">Linked Doctors</div></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
+    <div class="card">
+      <div class="section-title">Risk Score History</div>
+      <div id="chart-area"><p style="color:var(--muted);font-size:.9rem">No sessions yet.</p></div>
+    </div>
+    <div class="card">
+      <div class="section-title">My Doctor</div>
+      <div id="doctors-list">
+        <p style="color:var(--muted);font-size:.9rem">Not linked to any doctor yet.</p>
+      </div>
+      <hr style="margin:16px 0;border:none;border-top:1px solid var(--border)">
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:10px">Enter your doctor's code:</p>
+      <div style="display:flex;gap:8px">
+        <input id="doctor-code" placeholder="DR-XXXX-XX"
+               style="flex:1;padding:9px 12px;border:1.5px solid var(--border);
+                      border-radius:8px;font-size:.9rem;outline:none">
+        <button class="btn btn-primary btn-sm" onclick="linkDoctor()">Link</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Quick Access</div>
+  <div class="game-grid">
+    <a href="reminders.html" style="text-decoration:none">
+      <div class="game-card"><div class="icon">🔔</div><h3>Reminders</h3><p>Manage your daily reminders</p></div>
+    </a>
+    <a href="games.html" style="text-decoration:none">
+      <div class="game-card"><div class="icon">🎮</div><h3>Brain Games</h3><p>Train your memory and focus</p></div>
+    </a>
+    <a href="emergency.html" style="text-decoration:none">
+      <div class="game-card"><div class="icon">🚨</div><h3>Emergency</h3><p>Quick access to emergency contacts</p></div>
+    </a>
+    <a href="chatbot.html" style="text-decoration:none">
+      <div class="game-card"><div class="icon">💬</div><h3>Assistant</h3><p>Get tips and answers</p></div>
+    </a>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("patient")) throw "";
+document.getElementById("nav-placeholder").innerHTML = patientNav("patient-dashboard.html");
+document.getElementById("greeting").textContent = "Hello, " + getUser().name + "!";
+
+async function load() {
+  try {
+    const scores  = await api("GET", "/patient/my-scores");
+    const doctors = await api("GET", "/patient/my-doctors");
+
+    console.log("scores:", JSON.stringify(scores));
+    console.log("doctors:", JSON.stringify(doctors));
+
+    document.getElementById("stat-sessions").textContent = scores.length;
+    document.getElementById("stat-doctors").textContent  = doctors.length;
+
+    if (scores.length > 0) {
+      const l = scores[0];
+      console.log("latest score object:", l);
+      document.getElementById("stat-score").textContent = parseFloat(l.score).toFixed(2);
+      const el = document.getElementById("stat-level");
+      el.textContent = l.level;
+      el.style.color = levelColor(l.level);
+    }
+
+    if (scores.length > 0) {
+      const reversed = scores.slice(0, 10).reverse();
+      let chartHTML = "";
+      for (let i = 0; i < reversed.length; i++) {
+        const s = reversed[i];
+        const pct = (parseFloat(s.score) * 100).toFixed(1);
+        const col = levelColor(s.level);
+        chartHTML +=
+          '<div class="score-bar-wrap">' +
+          '<span class="date">' + s.scored_at.slice(5,10) + '</span>' +
+          '<div class="score-bar">' +
+          '<div class="score-fill" style="width:' + pct + '%;background:' + col + '"></div>' +
+          '</div>' +
+          '<span class="val" style="color:' + col + '">' + parseFloat(s.score).toFixed(2) + '</span>' +
+          '</div>';
+      }
+      document.getElementById("chart-area").innerHTML = chartHTML;
+    }
+
+    if (doctors.length > 0) {
+      let docHTML = "";
+      for (let i = 0; i < doctors.length; i++) {
+        const d = doctors[i];
+        docHTML +=
+          '<div style="display:flex;align-items:center;justify-content:space-between;' +
+          'padding:8px 0;border-bottom:1px solid var(--border)">' +
+          '<div>' +
+          '<div style="font-weight:500;font-size:.9rem">Dr. ' + d.name + '</div>' +
+          '<div style="font-size:.78rem;color:var(--muted)">' + d.linked_at.slice(0,10) + '</div>' +
+          '</div>' +
+          '<button class="btn btn-sm" onclick="unlinkDoctor(' + d.id + ')" ' +
+          'style="color:var(--danger);border:1px solid var(--danger);background:transparent">' +
+          'Remove</button>' +
+          '</div>';
+      }
+      document.getElementById("doctors-list").innerHTML = docHTML;
+    }
+
+  } catch(e) {
+    console.error("load error:", e);
+    toast("Load error: " + e.message, "error");
+  }
+}
+
+async function linkDoctor() {
+  const code = document.getElementById("doctor-code").value.trim();
+  if (!code) return toast("Enter a doctor code");
+  try {
+    const r = await api("POST", "/patient/link-doctor", { doctor_code: code });
+    toast(r.message, "success");
+    document.getElementById("doctor-code").value = "";
+    load();
+  } catch(e) { toast(e.message, "error"); }
+}
+
+async function unlinkDoctor(id) {
+  if (!confirm("Remove this doctor's access?")) return;
+  try {
+    await api("DELETE", "/patient/unlink-doctor/" + id);
+    toast("Doctor removed", "success");
+    load();
+  } catch(e) { toast(e.message, "error"); }
+}
+
+async function submitSession() {
+  try {
+    const features = tracker.collect(window._sessionStart);
+    // Convert null values — send 0 instead of null
+    const cleaned = {};
+    for (const key in features) {
+      cleaned[key] = features[key] === null ? 0.0 : features[key];
+    }
+    const r = await api("POST", "/patient/submit-session", cleaned);
+    console.log("submit result:", r);
+    window._sessionStart = Date.now();
+    toast("Session submitted! Risk: " + r.level, "success");
+    setTimeout(load, 500);
+  } catch(e) {
+    console.error("submit error:", e);
+    window._sessionStart = Date.now();
+    setTimeout(load, 500);
+  }
+}
+
+load();
+</script>
+</body>
+</html>

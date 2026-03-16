@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Code — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px;max-width:600px">
+
+  <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">My Access Code</h1>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:24px">
+    Share this code with your patients so they can link their account to you
+  </p>
+
+  <div class="card" style="text-align:center;padding:40px">
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:12px">
+      Your unique code
+    </p>
+    <div id="code-display"
+         style="font-size:2.5rem;font-weight:800;letter-spacing:6px;
+                color:var(--primary);padding:20px;background:#eff6ff;
+                border-radius:12px;margin-bottom:20px">
+      —
+    </div>
+    <button class="btn btn-outline" onclick="copyCode()">
+      Copy Code
+    </button>
+  </div>
+
+  <div class="card" style="margin-top:24px;background:#f0fdf4;border-color:#bbf7d0">
+    <div style="font-weight:600;margin-bottom:12px;color:var(--success)">
+      How to share with patients
+    </div>
+    <ol style="font-size:.9rem;line-height:2.2;padding-left:20px;color:var(--text)">
+      <li>Tell your patient your code verbally or write it down</li>
+      <li>Patient opens MindCare and goes to their Dashboard</li>
+      <li>They enter your code in the "My Doctor" section</li>
+      <li>You will see them appear in your patient list immediately</li>
+    </ol>
+  </div>
+
+  <div class="card" style="margin-top:16px;background:#eff6ff;border-color:#bfdbfe">
+    <div style="font-weight:600;margin-bottom:8px;color:var(--primary)">
+      About patient data access
+    </div>
+    <p style="font-size:.9rem;color:var(--text);line-height:1.7">
+      Once linked, you can view a patient's risk score history and download
+      PDF reports from your dashboard. The patient can remove your access
+      at any time from their dashboard. You will never see raw behavioural
+      data — only the computed risk scores.
+    </p>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("doctor")) throw "";
+  document.getElementById("nav-placeholder").innerHTML =
+    doctorNav("doctor-profile.html");
+
+  let myCode = "";
+
+  async function load() {
+    try {
+      const data = await api("GET", "/doctor/my-code");
+      myCode = data.code || "";
+      document.getElementById("code-display").textContent = myCode || "Not found";
+    } catch(e) {
+      toast(e.message, "error");
+    }
+  }
+
+  function copyCode() {
+    if (!myCode) return toast("No code to copy");
+    navigator.clipboard.writeText(myCode)
+      .then(() => toast("Code copied to clipboard!", "success"))
+      .catch(() => toast("Could not copy — please select and copy manually"));
+  }
+
+  load();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emergency — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px">
+  <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">Emergency</h1>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:24px">Quick access when you need help</p>
+
+  <button class="emergency-btn" onclick="if(confirm('Call 112?'))window.location.href='tel:112'">
+    🚨 CALL EMERGENCY (112)
+  </button>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-title">Emergency Contacts</div>
+    <div class="contact-card">
+      <div><div style="font-weight:600">National Emergency</div>
+           <div style="font-size:.85rem;color:var(--muted)">Police / Ambulance / Fire</div></div>
+      <a href="tel:112" class="btn btn-danger btn-sm">Call 112</a>
+    </div>
+    <div class="contact-card">
+      <div><div style="font-weight:600">Dementia Helpline</div>
+           <div style="font-size:.85rem;color:var(--muted)">24/7 support line</div></div>
+      <a href="tel:1800-599-0019" class="btn btn-outline btn-sm">Call</a>
+    </div>
+    <div class="contact-card">
+      <div><div style="font-weight:600">Mental Health Helpline</div>
+           <div style="font-size:.85rem;color:var(--muted)">iCall — free counselling</div></div>
+      <a href="tel:9152987821" class="btn btn-outline btn-sm">Call</a>
+    </div>
+  </div>
+
+  <div class="card" style="background:#fff7ed;border-color:#fed7aa">
+    <div style="font-weight:600;color:#9a3412;margin-bottom:12px">⚠️ If you feel confused or unsafe:</div>
+    <ul style="font-size:.9rem;line-height:2.2;padding-left:20px">
+      <li>Stay calm and stay where you are</li>
+      <li>Call a family member or trusted person</li>
+      <li>If outside, ask someone nearby to help</li>
+      <li>Call 112 if you are in immediate danger</li>
+    </ul>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("patient")) throw "";
+  document.getElementById("nav-placeholder").innerHTML = patientNav("emergency.html");
+  tracker.logNav("emergency.html");
+</script>
+</body>
+</html>

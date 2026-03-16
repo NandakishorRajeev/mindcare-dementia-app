@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reminders — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+<style>
+  .reminder-item { display:flex; align-items:center; justify-content:space-between;
+                   padding:14px 16px; background:var(--card); border:1px solid var(--border);
+                   border-radius:10px; margin-bottom:10px; transition: all .2s; }
+  .reminder-item.ringing { border-color:var(--primary); background:#eff6ff;
+                           box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  .bell { font-size:1.4rem; margin-right:12px; transition: transform .1s; }
+  .bell.ringing { animation: ring .4s ease-in-out infinite; }
+  @keyframes ring {
+    0%,100%{ transform:rotate(0deg) }
+    20%    { transform:rotate(20deg) }
+    60%    { transform:rotate(-20deg) }
+  }
+  .alarm-badge { background:var(--primary); color:#fff; font-size:.75rem;
+                 font-weight:600; padding:2px 8px; border-radius:10px; margin-left:8px; }
+  .next-alarm { background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px;
+                padding:12px 16px; margin-bottom:20px; font-size:.9rem;
+                display:flex; align-items:center; gap:10px; }
+</style>
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px">
+  <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">My Reminders</h1>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:20px">
+    Keep track of your daily routine — alarms will fire at the set time
+  </p>
+
+  <!-- Next alarm indicator -->
+  <div class="next-alarm" id="next-alarm" style="display:none">
+    <span style="font-size:1.2rem">⏰</span>
+    <span id="next-alarm-text"></span>
+  </div>
+
+  <!-- Add reminder -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">Add Reminder</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end">
+      <div class="form-group" style="margin:0">
+        <label>Title</label>
+        <input id="r-title" placeholder="e.g. Take medication">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Time</label>
+        <input id="r-time" type="time">
+      </div>
+      <button class="btn btn-primary" onclick="addReminder()">+ Add</button>
+    </div>
+    <div style="margin-top:12px">
+      <label style="font-size:.85rem;color:var(--muted);margin-right:8px">Repeat:</label>
+      <select id="r-repeat" style="padding:6px 10px;border:1.5px solid var(--border);
+              border-radius:8px;font-size:.85rem;outline:none">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="once">Once</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Reminder list -->
+  <div class="section-title">Active Reminders</div>
+  <div id="reminder-list">
+    <p style="color:var(--muted);font-size:.9rem">No reminders yet. Add one above!</p>
+  </div>
+
+  <!-- Tips -->
+  <div class="card" style="margin-top:24px;background:#eff6ff;border-color:#bfdbfe">
+    <div style="font-weight:600;margin-bottom:8px;color:var(--primary)">💡 Tips</div>
+    <ul style="font-size:.9rem;padding-left:20px;line-height:2">
+      <li>Set medication reminders at the same time every day</li>
+      <li>Schedule a morning walk to stay active</li>
+      <li>Add a daily brain game reminder</li>
+      <li>Remind yourself to drink water regularly</li>
+    </ul>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("patient")) throw "";
+  document.getElementById("nav-placeholder").innerHTML = patientNav("reminders.html");
+  tracker.logNav("reminders.html");
+
+  let reminders = [];
+
+  // ── Request notification permission on load ──────────────
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+
+  // ── Play beep sound using Web Audio API ─────────────────
+  function playBeep() {
+    try {
+      const ctx  = new (window.AudioContext || window.webkitAudioContext)();
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type      = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 1.2);
+    } catch(e) { console.log("Audio not available"); }
+  }
+
+  // ── Fire alarm for a reminder ────────────────────────────
+  function fireAlarm(reminder) {
+    // 1. Play sound
+    playBeep();
+
+    // 2. Browser notification
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("MindCare Reminder", {
+        body: reminder.title,
+        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>"
+      });
+    }
+
+    // 3. Toast in app
+    toast("⏰ Reminder: " + reminder.title, "success");
+
+    // 4. Highlight the reminder card
+    const card = document.getElementById("card-" + reminder.id);
+    if (card) {
+      card.classList.add("ringing");
+      const bell = card.querySelector(".bell");
+      if (bell) bell.classList.add("ringing");
+      setTimeout(() => {
+        card.classList.remove("ringing");
+        if (bell) bell.classList.remove("ringing");
+      }, 10000);
+    }
+  }
+
+  // ── Check every 30 seconds if any alarm should fire ─────
+  function checkAlarms() {
+    const now    = new Date();
+    const hh     = String(now.getHours()).padStart(2,"0");
+    const mm     = String(now.getMinutes()).padStart(2,"0");
+    const curTime = hh + ":" + mm;
+
+    reminders.forEach(r => {
+      if (r.time === curTime) {
+        const key = "fired_" + r.id + "_" + curTime;
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, "1");
+          fireAlarm(r);
+        }
+      }
+    });
+
+    // Update "next alarm" banner
+    updateNextAlarm();
+  }
+
+  // ── Show which alarm is coming up next ───────────────────
+  function updateNextAlarm() {
+    if (!reminders.length) {
+      document.getElementById("next-alarm").style.display = "none";
+      return;
+    }
+    const now    = new Date();
+    const curMin = now.getHours() * 60 + now.getMinutes();
+
+    let next = null, diff = Infinity;
+    reminders.forEach(r => {
+      const [h, m]   = r.time.split(":").map(Number);
+      const reminMin = h * 60 + m;
+      let   d        = reminMin - curMin;
+      if (d < 0) d  += 1440; // add 24 hours if past midnight
+      if (d < diff) { diff = d; next = r; }
+    });
+
+    if (next) {
+      const hours = Math.floor(diff / 60);
+      const mins  = diff % 60;
+      const label = hours > 0
+        ? "in " + hours + "h " + mins + "m"
+        : "in " + mins + " minute" + (mins !== 1 ? "s" : "");
+      document.getElementById("next-alarm").style.display = "flex";
+      document.getElementById("next-alarm-text").textContent =
+        "Next: " + next.title + " at " + next.time + " (" + label + ")";
+    }
+  }
+
+  // ── Load reminders from backend ──────────────────────────
+  async function load() {
+    try {
+      reminders = await api("GET", "/patient/reminders");
+      if (!reminders.length) {
+        document.getElementById("reminder-list").innerHTML =
+          `<p style="color:var(--muted);font-size:.9rem">No reminders yet. Add one above!</p>`;
+        document.getElementById("next-alarm").style.display = "none";
+        return;
+      }
+      document.getElementById("reminder-list").innerHTML =
+        reminders.map(r => `
+          <div class="reminder-item" id="card-${r.id}">
+            <div style="display:flex;align-items:center">
+              <span class="bell">🔔</span>
+              <div>
+                <div style="font-weight:500;font-size:.95rem">
+                  ${r.title}
+                  <span class="alarm-badge">${r.time}</span>
+                </div>
+                <div style="font-size:.82rem;color:var(--muted)">${r.repeat}</div>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-danger" onclick="del(${r.id})">Remove</button>
+          </div>`).join("");
+      updateNextAlarm();
+    } catch(e) { toast(e.message, "error"); }
+  }
+
+  async function addReminder() {
+    const title  = document.getElementById("r-title").value.trim();
+    const time   = document.getElementById("r-time").value;
+    const repeat = document.getElementById("r-repeat").value;
+    if (!title || !time) return toast("Please fill in both fields");
+    tracker.taskStart("add-reminder");
+    try {
+      await api("POST", "/patient/reminders", { title, time, repeat });
+      tracker.taskEnd("add-reminder", true);
+      toast("Reminder added!", "success");
+      document.getElementById("r-title").value = "";
+      document.getElementById("r-time").value  = "";
+      load();
+    } catch(e) { tracker.taskEnd("add-reminder", false); toast(e.message, "error"); }
+  }
+
+  async function del(id) {
+    try {
+      await api("DELETE", "/patient/reminders/" + id);
+      toast("Removed"); load();
+    } catch(e) { toast(e.message, "error"); }
+  }
+
+  // ── Start the alarm checker ──────────────────────────────
+  load();
+  setInterval(checkAlarms, 30000); // check every 30 seconds
+  checkAlarms(); // check immediately on load too
+</script>
+</body>
+</html>

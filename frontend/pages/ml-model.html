@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML Model — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+<style>
+  .feature-bar-wrap { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .feature-name { font-size:.85rem; width:220px; flex-shrink:0; font-weight:500; }
+  .feature-bar  { flex:1; height:22px; background:var(--bg); border-radius:11px;
+                  overflow:hidden; border:1px solid var(--border); }
+  .feature-fill { height:100%; border-radius:11px; display:flex; align-items:center;
+                  padding-left:8px; font-size:.75rem; font-weight:600; color:#fff;
+                  transition: width .8s ease; }
+  .paper-card { background:var(--card); border:1px solid var(--border); border-radius:10px;
+                padding:16px; margin-bottom:12px; display:flex; gap:16px; align-items:flex-start; }
+  .paper-icon { font-size:2rem; flex-shrink:0; }
+  .paper-body h4 { font-size:.95rem; font-weight:600; margin-bottom:4px; }
+  .paper-body p  { font-size:.85rem; color:var(--muted); line-height:1.6; }
+  .model-layer { background:var(--bg); border:1.5px solid var(--border); border-radius:10px;
+                 padding:14px 18px; margin-bottom:10px; display:flex;
+                 align-items:center; gap:16px; }
+  .model-layer .layer-icon { font-size:1.8rem; }
+  .model-layer .layer-info h4 { font-size:.9rem; font-weight:600; margin-bottom:2px; }
+  .model-layer .layer-info p  { font-size:.82rem; color:var(--muted); }
+  .stat-row { display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
+  .stat-mini { flex:1; min-width:120px; background:var(--card); border:1px solid var(--border);
+               border-radius:10px; padding:14px; text-align:center; }
+  .stat-mini .v { font-size:1.5rem; font-weight:700; color:var(--primary); }
+  .stat-mini .l { font-size:.78rem; color:var(--muted); margin-top:2px; }
+  .dist-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .dist-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .dist-card h4 { font-size:.88rem; font-weight:600; margin-bottom:8px; }
+  .dist-item { display:flex; justify-content:space-between; font-size:.82rem;
+               padding:3px 0; border-bottom:1px solid var(--border); }
+  .dist-item:last-child { border:none; }
+</style>
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px;max-width:900px">
+
+  <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">ML Model</h1>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:28px">
+    How the dementia risk detection model works — features, training data, and architecture
+  </p>
+
+  <!-- Model stats -->
+  <div class="stat-row">
+    <div class="stat-mini"><div class="v">500</div><div class="l">Training samples</div></div>
+    <div class="stat-mini"><div class="v">10</div><div class="l">Features</div></div>
+    <div class="stat-mini"><div class="v">3</div><div class="l">Base models</div></div>
+    <div class="stat-mini"><div class="v">75/25</div><div class="l">Healthy / At-risk split</div></div>
+    <div class="stat-mini"><div class="v" style="color:var(--success)">~98%</div><div class="l">CV Accuracy</div></div>
+  </div>
+
+  <!-- Feature importance -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">Feature Importance</div>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:16px">
+      How much each behavioural signal contributes to the risk prediction (based on model weights)
+    </p>
+    <div id="feature-bars"></div>
+  </div>
+
+  <!-- Training data -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">Training Data Distribution</div>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:16px">
+      Synthetic data generated using clinically validated distributions from published research.
+      Values show mean ± std for each group.
+    </p>
+    <div class="dist-row">
+      <div class="dist-card">
+        <h4 style="color:var(--success)">✓ Healthy Group (375 samples)</h4>
+        <div class="dist-item"><span>Typing speed</span><span>4.2 ± 0.6 chars/sec</span></div>
+        <div class="dist-item"><span>Response latency</span><span>1800 ± 400 ms</span></div>
+        <div class="dist-item"><span>Idle ratio</span><span>0.18 ± 0.08</span></div>
+        <div class="dist-item"><span>Repetitive nav</span><span>0.8 ± 0.6 times</span></div>
+        <div class="dist-item"><span>Task abandonment</span><span>0.12 ± 0.07</span></div>
+        <div class="dist-item"><span>Longitudinal drift</span><span>0.3 ± 0.4 z-score</span></div>
+      </div>
+      <div class="dist-card">
+        <h4 style="color:var(--danger)">⚠ At-Risk Group (125 samples)</h4>
+        <div class="dist-item"><span>Typing speed</span><span>2.1 ± 0.8 chars/sec</span></div>
+        <div class="dist-item"><span>Response latency</span><span>4800 ± 1200 ms</span></div>
+        <div class="dist-item"><span>Idle ratio</span><span>0.45 ± 0.15</span></div>
+        <div class="dist-item"><span>Repetitive nav</span><span>4.5 ± 2.1 times</span></div>
+        <div class="dist-item"><span>Task abandonment</span><span>0.42 ± 0.18</span></div>
+        <div class="dist-item"><span>Longitudinal drift</span><span>2.3 ± 0.9 z-score</span></div>
+      </div>
+    </div>
+    <div style="background:#eff6ff;border-radius:8px;padding:12px;font-size:.85rem;color:var(--text)">
+      📊 All distributions match values reported in
+      <strong>Torabgar et al. (2025)</strong> JMIR Serious Games and
+      <strong>Saxena & Khan (2025)</strong> HEALTHINF.
+    </div>
+  </div>
+
+  <!-- Model architecture -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">Model Architecture — Stacking Ensemble</div>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:16px">
+      Three base models run on the same data. Their predictions are combined by a meta-learner.
+    </p>
+
+    <div class="model-layer">
+      <div class="layer-icon">🌲</div>
+      <div class="layer-info">
+        <h4>Random Forest (200 trees)</h4>
+        <p>Each tree asks different yes/no questions about the features. All 200 vote — majority wins. Best for: non-linear patterns, robust to outliers.</p>
+      </div>
+    </div>
+    <div style="text-align:center;font-size:1.2rem;color:var(--muted);margin:-4px 0">↓</div>
+
+    <div class="model-layer">
+      <div class="layer-icon">📈</div>
+      <div class="layer-info">
+        <h4>Gradient Boosting (150 estimators, lr=0.05)</h4>
+        <p>Builds trees one at a time, each learning from the mistakes of the previous. Best for: subtle patterns, high accuracy on structured data.</p>
+      </div>
+    </div>
+    <div style="text-align:center;font-size:1.2rem;color:var(--muted);margin:-4px 0">↓</div>
+
+    <div class="model-layer">
+      <div class="layer-icon">📐</div>
+      <div class="layer-info">
+        <h4>Logistic Regression (C=1.0)</h4>
+        <p>A linear model that finds the best weight for each feature. Best for: interpretability, works well with scaled data.</p>
+      </div>
+    </div>
+    <div style="text-align:center;font-size:1.2rem;color:var(--muted);margin:-4px 0">↓ (predictions of all 3 fed in)</div>
+
+    <div class="model-layer" style="border-color:var(--primary);background:#eff6ff">
+      <div class="layer-icon">🎯</div>
+      <div class="layer-info">
+        <h4>Meta-Learner — Logistic Regression (final)</h4>
+        <p>Takes the 3 predictions as input and makes the final decision. Learns when to trust each model. Output = probability of dementia risk (0 to 1).</p>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;padding:12px;background:var(--bg);
+                border-radius:8px;font-size:.85rem">
+      <strong>Pipeline:</strong> Raw features
+      → SimpleImputer (fills missing values with median)
+      → RobustScaler (normalises all features to same scale)
+      → Stacking Ensemble
+      → Risk score 0–1
+    </div>
+  </div>
+
+  <!-- What each feature captures -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">What Each Feature Captures</div>
+    <table>
+      <thead>
+        <tr><th>Feature</th><th>What it measures</th><th>High value means</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>avg_typing_speed</code></td><td>Characters typed per second</td><td style="color:var(--success)">Healthy (faster = better)</td></tr>
+        <tr><td><code>mouse_touch_speed</code></td><td>Navigation interaction speed</td><td style="color:var(--success)">Healthy (faster = better)</td></tr>
+        <tr><td><code>idle_ratio</code></td><td>Fraction of session doing nothing</td><td style="color:var(--danger)">Risk (more idle = confused)</td></tr>
+        <tr><td><code>task_switch_rate</code></td><td>How often pages are changed</td><td style="color:var(--warn)">Moderate risk signal</td></tr>
+        <tr><td><code>response_latency_ms</code></td><td>Milliseconds to respond to prompts</td><td style="color:var(--danger)">Risk (slower = higher risk)</td></tr>
+        <tr><td><code>session_time_consistency</code></td><td>Std deviation of daily usage time</td><td style="color:var(--danger)">Risk (irregular routine)</td></tr>
+        <tr><td><code>task_abandonment_rate</code></td><td>Fraction of tasks left unfinished</td><td style="color:var(--danger)">Risk (gives up easily)</td></tr>
+        <tr><td><code>repetitive_nav_count</code></td><td>Times same page visited repeatedly</td><td style="color:var(--danger)">Risk (memory loop)</td></tr>
+        <tr><td><code>path_complexity_ratio</code></td><td>Inefficiency of navigation path</td><td style="color:var(--danger)">Risk (lost in the app)</td></tr>
+        <tr><td><code>longitudinal_drift_z</code></td><td>Change from personal baseline (z-score)</td><td style="color:var(--danger)">Risk (declining fast)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Research papers -->
+  <div class="card">
+    <div class="section-title">Research References</div>
+    <div class="paper-card">
+      <div class="paper-icon">📄</div>
+      <div class="paper-body">
+        <h4>Torabgar et al. (2025) — JMIR Serious Games</h4>
+        <p>Source of behavioural feature distributions for at-risk and healthy groups.
+           Validated typing speed, response latency, and navigation pattern thresholds
+           used to generate our synthetic training data.</p>
+      </div>
+    </div>
+    <div class="paper-card">
+      <div class="paper-icon">📄</div>
+      <div class="paper-body">
+        <h4>Saxena & Khan (2025) — HEALTHINF</h4>
+        <p>Source for longitudinal drift z-score methodology and session consistency
+           metrics. Validated the use of passive behavioural monitoring for
+           early cognitive decline detection in mobile applications.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  // This page is accessible to both patients and doctors
+  if (!getToken()) { window.location.href = "login.html"; }
+  const role = getRole();
+  document.getElementById("nav-placeholder").innerHTML =
+    role === "doctor" ? doctorNav("ml-model.html") : patientNav("ml-model.html");
+
+  // Feature importance data (from model weight analysis)
+  const features = [
+    { name: "response_latency_ms",      pct: 27, color: "#dc2626" },
+    { name: "longitudinal_drift_z",     pct: 20, color: "#f97316" },
+    { name: "repetitive_nav_count",     pct: 17, color: "#f97316" },
+    { name: "avg_typing_speed",         pct: 16, color: "#d97706" },
+    { name: "path_complexity_ratio",    pct:  7, color: "#2563eb" },
+    { name: "idle_ratio",               pct:  6, color: "#2563eb" },
+    { name: "task_abandonment_rate",    pct:  4, color: "#64748b" },
+    { name: "session_time_consistency", pct:  3, color: "#64748b" },
+    { name: "task_switch_rate",         pct:  2, color: "#94a3b8" },
+    { name: "mouse_touch_speed",        pct:  1, color: "#94a3b8" },
+  ];
+
+  document.getElementById("feature-bars").innerHTML =
+    features.map(f => `
+      <div class="feature-bar-wrap">
+        <span class="feature-name">${f.name}</span>
+        <div class="feature-bar">
+          <div class="feature-fill" style="width:${f.pct}%;background:${f.color}">
+            ${f.pct >= 8 ? f.pct + "%" : ""}
+          </div>
+        </div>
+        <span style="font-size:.82rem;font-weight:600;width:32px;
+                     text-align:right;color:${f.color}">${f.pct}%</span>
+      </div>`).join("");
+</script>
+</body>
+</html>

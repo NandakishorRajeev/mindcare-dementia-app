@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Register — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+<nav>
+  <span class="brand">MindCare</span>
+  <div class="nav-links"><a href="login.html">Already registered? Login</a></div>
+</nav>
+<div class="center">
+  <div class="card card-sm">
+    <h2 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">Create Account</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:24px">Join MindCare today</p>
+    <div style="display:flex;gap:8px;margin-bottom:24px">
+      <button id="btn-patient" onclick="setRole('patient')"
+              class="btn btn-primary" style="flex:1">Patient</button>
+      <button id="btn-doctor"  onclick="setRole('doctor')"
+              class="btn btn-outline" style="flex:1">Doctor</button>
+    </div>
+    <div id="alert" class="alert" style="display:none"></div>
+    <form id="form">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input id="name" type="text" placeholder="Your full name" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input id="email" type="email" placeholder="email@example.com" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input id="password" type="password" placeholder="Min 6 characters" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" id="submit-btn">
+        Create Patient Account
+      </button>
+    </form>
+    <div id="code-box" class="alert alert-success" style="display:none;margin-top:16px">
+      <strong>Your doctor code:</strong>
+      <span id="code-val" style="font-size:1.2rem;font-weight:700;letter-spacing:2px"></span><br>
+      <small>Share this with your patients so they can link to you.</small>
+    </div>
+    <p style="text-align:center;margin-top:20px;font-size:.9rem;color:var(--muted)">
+      Already registered? <a href="login.html">Login here</a>
+    </p>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  let role = new URLSearchParams(location.search).get("role") || "patient";
+  setRole(role);
+
+  function setRole(r) {
+    role = r;
+    document.getElementById("btn-patient").className = r==="patient" ? "btn btn-primary" : "btn btn-outline";
+    document.getElementById("btn-doctor").className  = r==="doctor"  ? "btn btn-primary" : "btn btn-outline";
+    document.getElementById("submit-btn").textContent = `Create ${r==="doctor"?"Doctor":"Patient"} Account`;
+    document.getElementById("code-box").style.display = "none";
+  }
+
+  document.getElementById("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = document.getElementById("submit-btn");
+    const pw  = document.getElementById("password").value;
+    if (pw.length < 6) {
+      const el = document.getElementById("alert");
+      el.textContent = "Password must be at least 6 characters";
+      el.className   = "alert alert-error"; el.style.display = "block"; return;
+    }
+    btn.textContent = "Creating..."; btn.disabled = true;
+    try {
+      const data = await api("POST", `/auth/register/${role}`, {
+        name:     document.getElementById("name").value.trim(),
+        email:    document.getElementById("email").value.trim(),
+        password: pw
+      });
+      if (role === "doctor" && data.access_code) {
+        document.getElementById("code-val").textContent = data.access_code;
+        document.getElementById("code-box").style.display = "block";
+        const el = document.getElementById("alert");
+        el.textContent = "Account created! Save your code above, then login.";
+        el.className   = "alert alert-success"; el.style.display = "block";
+      } else {
+        const el = document.getElementById("alert");
+        el.textContent = "Account created! Redirecting...";
+        el.className   = "alert alert-success"; el.style.display = "block";
+        setTimeout(() => window.location.href = "login.html", 1500);
+      }
+    } catch(err) {
+      const el = document.getElementById("alert");
+      el.textContent = err.message;
+      el.className   = "alert alert-error"; el.style.display = "block";
+    } finally {
+      btn.textContent = `Create ${role==="doctor"?"Doctor":"Patient"} Account`;
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

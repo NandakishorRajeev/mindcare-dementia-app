@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MindCare — Dementia Risk Detection</title>
+<link rel="stylesheet" href="../styles/main.css">
+<style>
+  .hero { min-height: 100vh; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; text-align: center;
+          padding: 40px 24px; background: linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%); }
+  .hero h1 { font-size: clamp(2rem,5vw,3.2rem); font-weight: 800; color: #1e293b;
+             line-height: 1.2; max-width: 640px; }
+  .hero h1 span { color: var(--primary); }
+  .hero p  { font-size: 1.1rem; color: var(--muted); max-width: 500px; margin: 16px 0 36px; }
+  .hero-btns { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+              gap: 24px; max-width: 900px; margin: 60px auto 0; padding: 0 24px; }
+  .feat { text-align: center; padding: 28px 20px; }
+  .feat .ico { font-size: 2.4rem; margin-bottom: 12px; }
+  .feat h3   { font-weight: 600; margin-bottom: 8px; }
+  .feat p    { font-size: .9rem; color: var(--muted); }
+  footer { text-align: center; padding: 24px; color: var(--muted); font-size: .85rem;
+           border-top: 1px solid var(--border); margin-top: 60px; }
+</style>
+</head>
+<body>
+<nav>
+  <span class="brand">MindCare</span>
+  <div class="nav-links">
+    <a href="login.html">Login</a>
+    <a href="register.html" class="btn btn-primary btn-sm">Get Started</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>Early Dementia Risk Detection <span>Made Simple</span></h1>
+  <p>A passive behavioural monitoring app that helps patients and doctors track cognitive health through daily activity patterns.</p>
+  <div class="hero-btns">
+    <a href="register.html" class="btn btn-primary">Register as Patient</a>
+    <a href="register.html?role=doctor" class="btn btn-outline">Register as Doctor</a>
+  </div>
+</div>
+
+<div class="features">
+  <div class="feat card">
+    <div class="ico">🧠</div>
+    <h3>Smart Monitoring</h3>
+    <p>ML model analyses your daily app interactions to detect early cognitive decline.</p>
+  </div>
+  <div class="feat card">
+    <div class="ico">🔔</div>
+    <h3>Daily Reminders</h3>
+    <p>Set medication, exercise, and activity reminders to maintain a healthy routine.</p>
+  </div>
+  <div class="feat card">
+    <div class="ico">🎮</div>
+    <h3>Brain Games</h3>
+    <p>Engaging cognitive exercises designed to keep your mind sharp and active.</p>
+  </div>
+  <div class="feat card">
+    <div class="ico">👨‍⚕️</div>
+    <h3>Doctor Access</h3>
+    <p>Share your data securely with your doctor for professional monitoring and reports.</p>
+  </div>
+</div>
+
+<footer>
+  MindCare · Dementia Risk Detection · College Mini Project<br>
+  <small>Screening tool only — not a clinical diagnosis</small>
+</footer>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assistant — MindCare</title>
+<link rel="stylesheet" href="../styles/main.css">
+</head>
+<body>
+<div id="nav-placeholder"></div>
+<div class="page" style="padding-top:24px;max-width:720px">
+  <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:4px">MindCare Assistant</h1>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:20px">Ask me anything about the app, dementia, or your health</p>
+
+  <div class="card">
+    <div class="chat-box" id="chat-box"></div>
+    <div class="chat-input">
+      <input id="chat-input" placeholder="Type a message..."
+             onkeydown="if(event.key==='Enter')sendMsg()">
+      <button class="btn btn-primary" onclick="sendMsg()">Send</button>
+    </div>
+  </div>
+
+  <div style="margin-top:16px">
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:8px">Quick questions:</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button class="btn btn-outline btn-sm" onclick="ask('What is dementia?')">What is dementia?</button>
+      <button class="btn btn-outline btn-sm" onclick="ask('How does this app work?')">How does the app work?</button>
+      <button class="btn btn-outline btn-sm" onclick="ask('What do risk scores mean?')">What do risk scores mean?</button>
+      <button class="btn btn-outline btn-sm" onclick="ask('Tips to stay healthy')">Tips to stay healthy</button>
+      <button class="btn btn-outline btn-sm" onclick="ask('How to link my doctor?')">How to link my doctor?</button>
+      <button class="btn btn-outline btn-sm" onclick="ask('Is my data private?')">Is my data private?</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="../components/shared.js"></script>
+<script>
+  if (!requireAuth("patient")) throw "";
+  document.getElementById("nav-placeholder").innerHTML = patientNav("chatbot.html");
+  tracker.logNav("chatbot.html");
+
+  const KB = [
+    { k:["what is dementia","dementia"],
+      r:"Dementia is a condition that affects memory, thinking, and daily activities. Alzheimer's disease is the most common type. It usually affects older adults. Early detection helps slow its progression and improve quality of life." },
+    { k:["how does this app work","how does mindcare work","what does this app do"],
+      r:"MindCare passively monitors your behaviour while you use the app — things like how quickly you respond and how you navigate. Our ML model analyses these patterns and generates a daily risk score shared with your linked doctor." },
+    { k:["risk score","what does the score mean","score"],
+      r:"Your score ranges from 0 to 1.\n• LOW (below 0.4) — normal patterns\n• MODERATE (0.4–0.65) — closer monitoring suggested\n• ELEVATED (0.65–0.8) — GP visit recommended\n• HIGH (above 0.8) — clinical assessment strongly advised\nThis is a screening tool, not a diagnosis." },
+    { k:["link my doctor","how to connect doctor","doctor code"],
+      r:"On your dashboard, ask your doctor for their code (it looks like DR-1234-AB). Enter it in the 'My Doctor' section and click Link. Your doctor can then view your risk score history." },
+    { k:["private","is my data safe","privacy","who can see"],
+      r:"Your data is private. Only you and doctors you have explicitly linked can see your information. You can remove a doctor's access at any time. All data is encrypted." },
+    { k:["tips","stay healthy","healthy brain","brain health"],
+      r:"Tips for brain health:\n• Walk 30 minutes daily\n• Play brain games regularly\n• Maintain a regular sleep schedule\n• Stay socially connected\n• Eat a balanced diet\n• Manage stress with relaxation techniques" },
+    { k:["reminder","reminders","medication"],
+      r:"Go to the Reminders page. Add reminders for medications, exercise, or any daily activity. Keeping a consistent routine also helps our system track your patterns accurately." },
+    { k:["brain game","games","memory game"],
+      r:"Our Brain Games section has three exercises: Number Memory (remember sequences), Word Recall (memorise a word list), and Reaction Time (test response speed). Playing daily keeps your mind sharp!" },
+    { k:["emergency","help","danger"],
+      r:"Go to the Emergency page and press the red button to call 112. You'll also find the Dementia Helpline and mental health support numbers there." },
+    { k:["report","pdf","doctor report"],
+      r:"Your doctor can download a PDF report of your last 30 days of risk scores. It includes your score history, trend direction, and a clinical disclaimer." },
+    { k:["accurate","how accurate","reliable"],
+      r:"Our ML model is based on clinical research (Torabgar et al., 2025) and achieves over 90% accuracy on validated data. However it is a screening tool — any concern should be followed up with a real doctor." },
+    { k:["i feel","worried","scared","forget","anxious","confused"],
+      r:"It's completely normal to feel worried about memory. Noticing changes early is actually a positive step because early support makes a real difference. You are not alone — this app is here to help you, and your doctor can guide you further." },
+  ];
+
+  function botReply(msg) {
+    const low = msg.toLowerCase();
+    for (const entry of KB) {
+      if (entry.k.some(k => low.includes(k))) return entry.r;
+    }
+    return "I'm not sure about that! Try asking about dementia, risk scores, reminders, brain games, or linking your doctor. For medical questions, please consult your doctor directly.";
+  }
+
+  function addMsg(text, who) {
+    const box = document.getElementById("chat-box");
+    const d   = document.createElement("div");
+    d.className    = `msg ${who}`;
+    d.style.whiteSpace = "pre-wrap";
+    d.textContent  = text;
+    box.appendChild(d);
+    box.scrollTop  = box.scrollHeight;
+  }
+
+  function ask(q) {
+    document.getElementById("chat-input").value = q; sendMsg();
+  }
+
+  function sendMsg() {
+    const inp = document.getElementById("chat-input");
+    const msg = inp.value.trim(); if (!msg) return;
+    inp.value = ""; addMsg(msg, "user");
+    setTimeout(() => addMsg(botReply(msg), "bot"), 400);
+  }
+
+  addMsg(`Hello ${getUser().name}! 👋 I'm your MindCare assistant. Ask me about dementia, how the app works, your risk scores, or tips for brain health.`, "bot");
+</script>
+</body>
+</html>
